@@ -22,7 +22,24 @@ const SHORT = {
   water_scarcity: 'Water', grid_energy_bills: 'Grid', air_fossil_pollution: 'Air / diesel',
   noise: 'Noise', housing_displacement: 'Housing', low_local_benefit: 'Local benefit',
 };
-const STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
+const STYLES = {
+  light: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+  dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+};
+let THEME = 'light';
+function readTheme() { try { return localStorage.getItem('dc-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } }
+function paintTheme() {
+  const root = typeof document !== 'undefined' && document.documentElement;
+  if (root && THEME === 'dark') root.setAttribute('data-theme', 'dark');
+  else if (root) root.removeAttribute('data-theme');
+  $('theme-toggle').textContent = THEME === 'dark' ? '☀ Light' : '☾ Dark';
+}
+function setTheme(t) {
+  THEME = t;
+  paintTheme();
+  try { localStorage.setItem('dc-theme', t); } catch (e) {}
+  if (map) { map.setStyle(STYLES[t]); map.once('style.load', () => { addMapLayers(); refresh(); }); }
+}
 const DEFAULT = { opp: 'all', life: 'all', scale: 'all', issue: 'all', country: 'all', outcome: 'all', clusters: false };
 const OVERTURN = 'Resolved: Ministerial Override';
 const REGULATOR = { England: 'EA (MCPD/IED)', Scotland: 'SEPA', Wales: 'NRW', 'Northern Ireland': 'NIEA' };
@@ -226,7 +243,7 @@ function renderMatrix(pipe) {
       if (r.id === c.id) return '<td class="diag"></td>';
       const v = M[r.id][c.id];
       if (v == null) return '<td class="na">–</td>';
-      return `<td style="background:rgba(76,106,156,${(v * 0.85).toFixed(2)});color:${v > 0.5 ? '#fff' : '#1f2937'}">${pct(v)}</td>`;
+      return `<td style="background:rgba(76,106,156,${(v * 0.85).toFixed(2)});color:${v > 0.5 ? '#fff' : 'var(--ink)'}">${pct(v)}</td>`;
     }).join('')}</tr>`).join('');
   $('cooc').innerHTML = `<thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody>`;
 }
@@ -630,40 +647,44 @@ function hover(layer, textFn) {
   map.on('mouseleave', layer, () => { tip.hidden = true; map.getCanvas().style.cursor = ''; });
 }
 
+function addMapLayers() {
+  map.addSource('aigz', { type: 'geojson', data: DATA.aigz_zones });
+  map.addSource('sites', { type: 'geojson', data: sitesGeo([]) });
+  map.addSource('ops', { type: 'geojson', data: opsGeo([]) });
+  map.addSource('clusters', { type: 'geojson', data: clustersGeo() });
+  map.addLayer({ id: 'aigz-fill', type: 'fill', source: 'aigz', paint: { 'fill-color': PAL.blue, 'fill-opacity': 0.08 } });
+  map.addLayer({ id: 'aigz-line', type: 'line', source: 'aigz', paint: { 'line-color': PAL.blue, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [3, 2] } });
+  map.addSource('aigz-labels', { type: 'geojson', data: aigzLabelGeo() });
+  map.addLayer({
+    id: 'aigz-labels', type: 'symbol', source: 'aigz-labels',
+    layout: { 'text-field': ['get', 'label'], 'text-size': 12, 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true },
+    paint: { 'text-color': '#1e3a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+  });
+  map.addLayer({
+    id: 'sites', type: 'circle', source: 'sites',
+    paint: {
+      'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': 0.85,
+      'circle-stroke-color': ['case', ['get', 'implied'], '#374151', '#fff'],
+      'circle-stroke-width': ['case', ['get', 'implied'], 1.5, 1],
+    },
+  });
+  map.addLayer({
+    id: 'ops', type: 'circle', source: 'ops', layout: { visibility: 'none' },
+    paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.95, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
+  });
+  map.addLayer({
+    id: 'clusters', type: 'circle', source: 'clusters', layout: { visibility: 'none' },
+    paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.8, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 },
+  });
+}
+
 function initMap() {
   const lons = sites.map(s => s.lon), lats = sites.map(s => s.lat);
   const bounds = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
-  map = new maplibregl.Map({ container: 'map', style: STYLE, bounds, fitBoundsOptions: { padding: 40, maxZoom: 6.5 }, maxBounds: [[-14.0, 48.0], [5.0, 62.5]], minZoom: 3.2 });
+  map = new maplibregl.Map({ container: 'map', style: STYLES[THEME], bounds, fitBoundsOptions: { padding: 40, maxZoom: 6.5 }, maxBounds: [[-14.0, 48.0], [5.0, 62.5]], minZoom: 3.2 });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.on('load', () => {
-    map.addSource('aigz', { type: 'geojson', data: DATA.aigz_zones });
-    map.addSource('sites', { type: 'geojson', data: sitesGeo([]) });
-    map.addSource('ops', { type: 'geojson', data: opsGeo([]) });
-    map.addSource('clusters', { type: 'geojson', data: clustersGeo() });
-    map.addLayer({ id: 'aigz-fill', type: 'fill', source: 'aigz', paint: { 'fill-color': PAL.blue, 'fill-opacity': 0.08 } });
-    map.addLayer({ id: 'aigz-line', type: 'line', source: 'aigz', paint: { 'line-color': PAL.blue, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [3, 2] } });
-    map.addSource('aigz-labels', { type: 'geojson', data: aigzLabelGeo() });
-    map.addLayer({
-      id: 'aigz-labels', type: 'symbol', source: 'aigz-labels',
-      layout: { 'text-field': ['get', 'label'], 'text-size': 12, 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true },
-      paint: { 'text-color': '#1e3a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
-    });
-    map.addLayer({
-      id: 'sites', type: 'circle', source: 'sites',
-      paint: {
-        'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': 0.85,
-        'circle-stroke-color': ['case', ['get', 'implied'], '#374151', '#fff'],
-        'circle-stroke-width': ['case', ['get', 'implied'], 1.5, 1],
-      },
-    });
-    map.addLayer({
-      id: 'ops', type: 'circle', source: 'ops', layout: { visibility: 'none' },
-      paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.95, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
-    });
-    map.addLayer({
-      id: 'clusters', type: 'circle', source: 'clusters', layout: { visibility: 'none' },
-      paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.8, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 },
-    });
+    addMapLayers();
     hover('sites', p => {
       const s = siteById[p.id];
       return `<b>${esc(s.site_name)}</b>${esc(s.where)}<br>${esc(s.lifecycle)}<br>${s.disclosed_mw != null ? fmtMW(s.disclosed_mw) : (s.implied_mw != null ? `~${fmtMW(s.implied_mw)} (footprint estimate)` : 'MW n/a')}<br><span class="muted">${esc(benefitLine(s))}</span>`;
@@ -694,6 +715,8 @@ async function main() {
   renderStatic();
   initFilters();
   $('d-body').innerHTML = welcomeHtml();
+  THEME = readTheme(); paintTheme();
+  $('theme-toggle').addEventListener('click', () => setTheme(THEME === 'dark' ? 'light' : 'dark'));
   initMap();
   $('d-close').addEventListener('click', () => $('drawer').classList.remove('open'));
   window.addEventListener('resize', () => map && map.resize());

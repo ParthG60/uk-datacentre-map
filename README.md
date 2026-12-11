@@ -1,4 +1,4 @@
-# UK data-centre map
+# UK Datacentre Buildout Tracker
 
 Interactive map of UK data-centre planning applications, local opposition, Green Belt designations, and VOA business rates.
 

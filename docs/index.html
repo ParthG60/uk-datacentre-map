@@ -3,19 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Contested UK data-centre sites</title>
+  <title>UK Datacentre Buildout Tracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <script>try{if(localStorage.getItem("dc-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <div>
-      <h1>Contested UK data-centre sites</h1>
+      <h1>UK Datacentre Buildout Tracker</h1>
       <p class="sub">Proposed and live UK data centres (≥5 MW): where locals are pushing back, what they're objecting to, and how the claims check out. · <a href="https://parthgoyal.uk/europe-datacentre-map/">8-market Europe comparison map →</a></p>
     </div>
-    <p class="gen">Data generated <span id="gen"></span></p>
+    <div class="top-right">
+      <p class="gen">Data generated <span id="gen"></span></p>
+      <button id="theme-toggle" class="theme-toggle" type="button">☾ Dark</button>
+    </div>
   </header>
 
   <nav class="presets" id="presets" aria-label="Story presets"></nav>
