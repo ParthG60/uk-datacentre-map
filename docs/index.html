@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contested UK data-centre sites</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Contested UK data-centre sites</h1>
+      <p class="sub">Proposed and live UK data centres (≥5 MW): where locals are pushing back, what they're objecting to, and how the claims check out. · <a href="https://parthgoyal.uk/europe-datacentre-map/">8-market Europe comparison map →</a></p>
+    </div>
+    <p class="gen">Data generated <span id="gen"></span></p>
+  </header>
+
+  <nav class="presets" id="presets" aria-label="Story presets"></nav>
+
+  <nav class="filters">
+    <label>Opposition <select id="f-opp"></select></label>
+    <label>Lifecycle <select id="f-life"></select></label>
+    <label>Scale <select id="f-scale"></select></label>
+    <label>Issue <select id="f-issue"></select></label>
+    <label>Country <select id="f-country"></select></label>
+    <label class="check" id="clusters-wrap" hidden>
+      <input type="checkbox" id="f-clusters"> Clusters
+    </label>
+    <button id="f-reset" type="button">Reset</button>
+    <span id="count" class="count"></span>
+  </nav>
+
+  <main class="layout">
+    <aside class="panel side" id="side">
+      <div class="tabs" role="tablist">
+        <button class="tab active" type="button" data-tab="summary">Summary</button>
+        <button class="tab" type="button" data-tab="matrix">Matrix &amp; Petitions</button>
+      </div>
+
+      <section id="tab-summary">
+        <div class="kpis" id="kpis"></div>
+
+        <section class="card" id="fiscal"></section>
+
+        <section class="card">
+          <h2>Lifecycle</h2>
+          <div class="stack" id="life-bar"></div>
+          <ul class="stack-legend" id="life-legend"></ul>
+        </section>
+
+        <section class="card">
+          <h2>Issue frequency</h2>
+          <p class="note" id="freq-note"></p>
+          <div id="freq"></div>
+        </section>
+
+        <section class="card">
+          <h2>Reality check</h2>
+          <div id="reality"></div>
+        </section>
+
+        <p class="source">Sources: DataCentreWatch, DataCentreMap, PeeringDB, DataCenterDispatch, UK Parliament petitions, planning.data.gov.uk, Environment Agency water stress, GOV.UK AI Growth Zones. Footprint-implied MW is an estimate from site area or floorspace, not a disclosed figure. Jobs are developer claims.</p>
+      </section>
+
+      <section id="tab-matrix" hidden>
+        <section class="card">
+          <h2>Issue co-occurrence</h2>
+          <p class="note">P(column | row) among sites with stated issues: of sites citing the row issue, the share also citing the column issue.</p>
+          <div class="cooc-wrap"><table class="cooc" id="cooc"></table></div>
+        </section>
+
+        <section class="card">
+          <h2>Top issue bundles</h2>
+          <p class="note">Whole pipeline, from aggregate_stats.</p>
+          <ol class="bundles" id="bundles"></ol>
+        </section>
+
+        <section class="card">
+          <h2>National moratorium petitions</h2>
+          <ul class="pet-list" id="pet-list"></ul>
+        </section>
+      </section>
+    </aside>
+
+    <section class="map-wrap">
+      <div id="map"></div>
+      <div id="tip" class="tip" hidden></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="panel drawer" id="drawer">
+      <div class="drawer-head">
+        <span class="drawer-title">Site detail</span>
+        <button id="d-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="d-body" class="drawer-body"></div>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

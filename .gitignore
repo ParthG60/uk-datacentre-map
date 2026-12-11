@@ -1,0 +1,7 @@
+*.xlsx
+*.xls
+logs/
+data/raw/
+__pycache__/
+.env
+.DS_Store
