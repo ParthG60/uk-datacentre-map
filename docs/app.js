@@ -38,7 +38,10 @@ function setTheme(t) {
   THEME = t;
   paintTheme();
   try { localStorage.setItem('dc-theme', t); } catch (e) {}
-  if (map) { map.setStyle(STYLES[t]); map.once('style.load', () => { addMapLayers(); refresh(); }); }
+  if (map) {
+    map.once('style.load', () => { addMapLayers(); refresh(); });
+    map.setStyle(STYLES[t], { diff: false });
+  }
 }
 const DEFAULT = { opp: 'all', life: 'all', scale: 'all', issue: 'all', country: 'all', outcome: 'all', clusters: false };
 const OVERTURN = 'Resolved: Ministerial Override';
@@ -648,19 +651,19 @@ function hover(layer, textFn) {
 }
 
 function addMapLayers() {
-  map.addSource('aigz', { type: 'geojson', data: DATA.aigz_zones });
-  map.addSource('sites', { type: 'geojson', data: sitesGeo([]) });
-  map.addSource('ops', { type: 'geojson', data: opsGeo([]) });
-  map.addSource('clusters', { type: 'geojson', data: clustersGeo() });
-  map.addLayer({ id: 'aigz-fill', type: 'fill', source: 'aigz', paint: { 'fill-color': PAL.blue, 'fill-opacity': 0.08 } });
-  map.addLayer({ id: 'aigz-line', type: 'line', source: 'aigz', paint: { 'line-color': PAL.blue, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [3, 2] } });
-  map.addSource('aigz-labels', { type: 'geojson', data: aigzLabelGeo() });
-  map.addLayer({
+  if (!map.getSource('aigz')) map.addSource('aigz', { type: 'geojson', data: DATA.aigz_zones });
+  if (!map.getSource('sites')) map.addSource('sites', { type: 'geojson', data: sitesGeo([]) });
+  if (!map.getSource('ops')) map.addSource('ops', { type: 'geojson', data: opsGeo([]) });
+  if (!map.getSource('clusters')) map.addSource('clusters', { type: 'geojson', data: clustersGeo() });
+  if (!map.getLayer('aigz-fill')) map.addLayer({ id: 'aigz-fill', type: 'fill', source: 'aigz', paint: { 'fill-color': PAL.blue, 'fill-opacity': 0.08 } });
+  if (!map.getLayer('aigz-line')) map.addLayer({ id: 'aigz-line', type: 'line', source: 'aigz', paint: { 'line-color': PAL.blue, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [3, 2] } });
+  if (!map.getSource('aigz-labels')) map.addSource('aigz-labels', { type: 'geojson', data: aigzLabelGeo() });
+  if (!map.getLayer('aigz-labels')) map.addLayer({
     id: 'aigz-labels', type: 'symbol', source: 'aigz-labels',
     layout: { 'text-field': ['get', 'label'], 'text-size': 12, 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true },
     paint: { 'text-color': '#1e3a8a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
   });
-  map.addLayer({
+  if (!map.getLayer('sites')) map.addLayer({
     id: 'sites', type: 'circle', source: 'sites',
     paint: {
       'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': 0.85,
@@ -668,11 +671,11 @@ function addMapLayers() {
       'circle-stroke-width': ['case', ['get', 'implied'], 1.5, 1],
     },
   });
-  map.addLayer({
+  if (!map.getLayer('ops')) map.addLayer({
     id: 'ops', type: 'circle', source: 'ops', layout: { visibility: 'none' },
     paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.95, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 },
   });
-  map.addLayer({
+  if (!map.getLayer('clusters')) map.addLayer({
     id: 'clusters', type: 'circle', source: 'clusters', layout: { visibility: 'none' },
     paint: { 'circle-color': PAL.teal, 'circle-radius': ['get', 'r'], 'circle-opacity': 0.8, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5 },
   });
@@ -702,6 +705,8 @@ function initMap() {
 }
 
 async function main() {
+  THEME = readTheme(); paintTheme();
+  if ($('theme-toggle')) $('theme-toggle').addEventListener('click', () => setTheme(THEME === 'dark' ? 'light' : 'dark'));
   DATA = await (await fetch('data/uk_dc_dashboard.json')).json();
   sites = DATA.sites;
   siteById = Object.fromEntries(sites.map(s => [s.site_id, s]));
@@ -715,8 +720,6 @@ async function main() {
   renderStatic();
   initFilters();
   $('d-body').innerHTML = welcomeHtml();
-  THEME = readTheme(); paintTheme();
-  $('theme-toggle').addEventListener('click', () => setTheme(THEME === 'dark' ? 'light' : 'dark'));
   initMap();
   $('d-close').addEventListener('click', () => $('drawer').classList.remove('open'));
   window.addEventListener('resize', () => map && map.resize());
