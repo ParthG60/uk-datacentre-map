@@ -27,6 +27,7 @@ const STYLES = {
   dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
 };
 let THEME = 'light';
+let INIT_BOUNDS = null, onStyleLoad = null;
 function readTheme() { try { return localStorage.getItem('dc-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } }
 function paintTheme() {
   const root = typeof document !== 'undefined' && document.documentElement;
@@ -39,7 +40,9 @@ function setTheme(t) {
   paintTheme();
   try { localStorage.setItem('dc-theme', t); } catch (e) {}
   if (map) {
-    map.once('style.load', () => { addMapLayers(); refresh(); });
+    if (onStyleLoad) map.off('style.load', onStyleLoad);
+    onStyleLoad = () => { onStyleLoad = null; addMapLayers(); refresh(); };
+    map.once('style.load', onStyleLoad);
     map.setStyle(STYLES[t], { diff: false });
   }
 }
@@ -266,7 +269,7 @@ function renderLegend() {
   const zone = `<div><i class="zone"></i>Govt. AI Growth Zones</div>`;
   $('legend').innerHTML = isLive()
     ? `<div><i style="background:${PAL.teal}"></i>Operational facility (≥5 MW / hub)</div>
-       <div><i style="background:#c9cfd8;opacity:.6"></i>Pipeline ghost (all schemes passing other filters)</div>${zone}
+       <div><i class="ghost"></i>Pipeline ghost (all schemes passing other filters)</div>${zone}
        <div class="legend-size">${state.clusters ? 'Circle size = facility count per hub.' : 'Circle size = disclosed MW.'}</div>`
     : LIFE_BUCKETS.map(([k, l, c]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + zone +
       `<div class="legend-size">Circle size = disclosed (or implied) MW</div>`;
@@ -438,6 +441,11 @@ function summaryCard(s) {
   </div>`;
 }
 
+function setDrawer(on) {
+  $('drawer').classList.toggle('open', on);
+  $('drawer-scrim').classList.toggle('show', on);
+}
+
 function openDrawer(id) {
   const s = siteById[id];
   const camps = campsBySite[id] || [];
@@ -497,7 +505,7 @@ function openDrawer(id) {
     <nav class="refs">Sources: ${[['DCW record', dcw], ['Primary source', primary], ['Petition', petition && petition.petition_url]]
       .filter(([, u]) => u).map(([l, u]) => `<a href="${safeUrl(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`).join(' · ')}</nav>
   `;
-  $('drawer').classList.add('open');
+  setDrawer(true);
 }
 
 // empty-state card shown before any pin is clicked
@@ -549,7 +557,7 @@ function openCluster(hub) {
       <div class="sm">Aggregate of disclosed facility MW.</div>
       ${footprintRows(c.facility_count, [...new Set(ops.map(o => o.country))])}</div>
   `;
-  $('drawer').classList.add('open');
+  setDrawer(true);
 }
 
 // key-value metric row used in the fiscal / physical cards
@@ -623,7 +631,7 @@ function openOps(id) {
       </div>
     </div>
   `;
-  $('drawer').classList.add('open');
+  setDrawer(true);
 }
 
 // Proposed benefits from scheme fields (developer claims; waste heat and S106 flags from the scheme text)
@@ -684,6 +692,7 @@ function addMapLayers() {
 function initMap() {
   const lons = sites.map(s => s.lon), lats = sites.map(s => s.lat);
   const bounds = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+  INIT_BOUNDS = bounds;
   map = new maplibregl.Map({ container: 'map', style: STYLES[THEME], bounds, fitBoundsOptions: { padding: 40, maxZoom: 6.5 }, maxBounds: [[-14.0, 48.0], [5.0, 62.5]], minZoom: 3.2 });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.on('load', () => {
@@ -721,7 +730,10 @@ async function main() {
   initFilters();
   $('d-body').innerHTML = welcomeHtml();
   initMap();
-  $('d-close').addEventListener('click', () => $('drawer').classList.remove('open'));
+  $('d-close').addEventListener('click', () => setDrawer(false));
+  $('drawer-scrim').addEventListener('click', () => setDrawer(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setDrawer(false); });
+  $('map-reset').addEventListener('click', () => map.fitBounds(INIT_BOUNDS, { padding: 40, maxZoom: 6.5, duration: 600 }));
   window.addEventListener('resize', () => map && map.resize());
 }
 
