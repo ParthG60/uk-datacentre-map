@@ -8,45 +8,63 @@
   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
   <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
   <script>try{if(localStorage.getItem("dc-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>UK Datacentre Buildout Tracker</h1>
-      <p class="sub">Proposed and live UK data centres (≥5 MW): where locals are pushing back, what they're objecting to, and how the claims check out. · <a href="https://parthgoyal.uk/europe-datacentre-map/">8-market Europe comparison map →</a></p>
+  <header class="topbar" id="topbar">
+    <div class="tb-left">
+      <h1 class="brand">UK Datacentre Tracker</h1>
+      <span class="xlink-wrap">· <a class="xlink" href="https://parthgoyal.uk/europe-datacentre-map/">Europe map →</a></span>
     </div>
-    <div class="top-right">
-      <p class="gen">Data generated <span id="gen"></span></p>
-      <button id="theme-toggle" class="theme-toggle" type="button">☾ Dark</button>
+    <div class="tb-right">
+      <div class="seg" role="group" aria-label="Map mode">
+        <button id="mode-pipe" class="seg-btn on" type="button" title="Announced pipeline schemes">Pipeline</button>
+        <button id="mode-live" class="seg-btn" type="button" title="Operational facilities (≥5 MW / hubs)">Live</button>
+      </div>
+      <button id="filters-toggle" class="tb-btn" type="button">Filters <span id="filters-count" class="tb-badge" hidden>0</span></button>
+      <button id="theme-toggle" class="tb-icon" type="button" aria-label="Toggle dark mode">☾</button>
     </div>
   </header>
 
-  <nav class="presets" id="presets" aria-label="Story presets"></nav>
+  <div class="pop" id="filters-pop" hidden>
+    <div class="pop-head">
+      <span class="pop-title">Filters</span>
+      <span id="count" class="count"></span>
+    </div>
+    <nav class="presets" id="presets" aria-label="Story presets"></nav>
+    <div class="pop-grid">
+      <label>Opposition <select id="f-opp"></select></label>
+      <label>Lifecycle <select id="f-life"></select></label>
+      <label>Scale <select id="f-scale"></select></label>
+      <label class="wide">Issue <select id="f-issue"></select></label>
+      <label class="wide">Country <select id="f-country"></select></label>
+    </div>
+    <div class="pop-foot">
+      <label class="check" id="clusters-wrap" hidden>
+        <input type="checkbox" id="f-clusters"> Clusters
+      </label>
+      <p class="gen">Data generated <span id="gen"></span></p>
+      <button id="f-reset" class="btn" type="button">Reset</button>
+    </div>
+  </div>
 
-  <nav class="filters">
-    <label>Opposition <select id="f-opp"></select></label>
-    <label>Lifecycle <select id="f-life"></select></label>
-    <label>Scale <select id="f-scale"></select></label>
-    <label>Issue <select id="f-issue"></select></label>
-    <label>Country <select id="f-country"></select></label>
-    <label class="check" id="clusters-wrap" hidden>
-      <input type="checkbox" id="f-clusters"> Clusters
-    </label>
-    <button id="f-reset" type="button">Reset</button>
-    <span id="count" class="count"></span>
-  </nav>
+  <main class="layout" id="layout">
+    <div class="chips-bar" id="chips-bar" hidden></div>
+    <button id="side-open" class="side-open" type="button">Overview</button>
 
-  <main class="layout">
     <aside class="panel side" id="side">
+      <div class="side-head">
+        <span class="side-title">UK pipeline</span>
+        <button id="side-toggle" class="side-toggle" type="button" title="Collapse panel" aria-label="Collapse panel">«</button>
+      </div>
+      <div class="kpis" id="kpis"></div>
+
       <div class="tabs" role="tablist">
         <button class="tab active" type="button" data-tab="summary">Summary</button>
         <button class="tab" type="button" data-tab="matrix">Matrix &amp; Petitions</button>
       </div>
 
       <section id="tab-summary">
-        <div class="kpis" id="kpis"></div>
-
         <section class="card" id="fiscal"></section>
 
         <section class="card">
@@ -66,7 +84,7 @@
           <div id="reality"></div>
         </section>
 
-        <p class="source">Sources: DataCentreWatch, DataCentreMap, PeeringDB, DataCenterDispatch, UK Parliament petitions, planning.data.gov.uk, Environment Agency water stress, GOV.UK AI Growth Zones. Footprint-implied MW is an estimate from site area or floorspace, not a disclosed figure. Jobs are developer claims.</p>
+        <details class="source-fold"><summary>Sources &amp; methodology</summary><p class="source">Sources: DataCentreWatch, DataCentreMap, PeeringDB, DataCenterDispatch, UK Parliament petitions, planning.data.gov.uk, Environment Agency water stress, GOV.UK AI Growth Zones. Footprint-implied MW is an estimate from site area or floorspace, not a disclosed figure. Jobs are developer claims.</p></details>
       </section>
 
       <section id="tab-matrix" hidden>
@@ -91,9 +109,9 @@
 
     <section class="map-wrap">
       <div id="map"></div>
+      <button id="map-reset" class="map-reset" type="button">Reset view</button>
       <div id="tip" class="tip" hidden></div>
       <div class="legend" id="legend"></div>
-      <button id="map-reset" class="map-reset" type="button">Reset view</button>
     </section>
 
     <aside class="panel drawer" id="drawer">
@@ -103,11 +121,10 @@
       </div>
       <div id="d-body" class="drawer-body"></div>
     </aside>
+    <div class="drawer-scrim" id="drawer-scrim"></div>
   </main>
 
-  <div class="drawer-scrim" id="drawer-scrim"></div>
-
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

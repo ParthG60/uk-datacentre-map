@@ -33,7 +33,7 @@ function paintTheme() {
   const root = typeof document !== 'undefined' && document.documentElement;
   if (root && THEME === 'dark') root.setAttribute('data-theme', 'dark');
   else if (root) root.removeAttribute('data-theme');
-  $('theme-toggle').textContent = THEME === 'dark' ? '☀ Light' : '☾ Dark';
+  $('theme-toggle').textContent = THEME === 'dark' ? '☀' : '☾';
 }
 function setTheme(t) {
   THEME = t;
@@ -70,7 +70,7 @@ const mwOf = s => s.disclosed_mw ?? s.implied_mw;
 const isImplied = s => s.disclosed_mw == null && s.implied_mw != null;
 const dateVal = d => { const t = Date.parse(d); return isNaN(t) ? 0 : t; };
 const safeUrl = u => (/^https?:\/\//.test(u || '') ? esc(u) : '#');
-const radius = mw => (mw == null ? 3 : Math.max(3, Math.min(18, 0.6 * Math.sqrt(mw))));
+const radius = mw => (mw == null ? 2.5 : Math.max(2.5, Math.min(14, 0.45 * Math.sqrt(mw))));
 const tierOf = mw => (mw == null ? 'Undisclosed' : mw >= 100 ? 'Hyperscale (>=100 MW)' : mw >= 20 ? 'Large (20-99 MW)' : mw >= 5 ? 'Mid (5-19 MW)' : 'Sub-5 MW urban infill');
 const sourceLabel = q => {
   const p = String(q || '').split(':')[0];
@@ -97,6 +97,37 @@ function renderPresets() {
   const cur = PRESETS.find(p => ['opp', 'life', 'outcome'].every(k => state[k] === (p.cfg[k] ?? 'all'))
     && ['scale', 'issue', 'country'].every(k => state[k] === 'all'));
   $('presets').innerHTML = PRESETS.map(p => `<button type="button" class="preset${cur === p ? ' active' : ''}" data-preset="${p.id}">${esc(p.label())}</button>`).join('');
+}
+
+// active non-default filters as removable chips; badge count on the Filters button
+function activeChips() {
+  const out = [];
+  if (state.country !== 'all') out.push(['country', `Country: ${state.country}`]);
+  if (state.opp !== 'all') out.push(['opp', `Opposition: ${state.opp}`]);
+  if (state.life !== 'all') out.push(['life', `Lifecycle: ${isLive() ? 'Live' : state.life}`]);
+  if (state.scale !== 'all') out.push(['scale', `Scale: ${state.scale}`]);
+  if (state.issue !== 'all') out.push(['issue', `Issue: ${(ISSUES.find(t => t.id === state.issue) || {}).label || state.issue}`]);
+  if (state.outcome !== 'all') out.push(['outcome', `Outcome: ${state.outcome}`]);
+  if (state.clusters) out.push(['clusters', 'Clusters']);
+  return out;
+}
+function renderChips() {
+  const chips = activeChips();
+  $('filters-count').textContent = chips.length;
+  $('filters-count').hidden = !chips.length;
+  $('chips-bar').hidden = !chips.length;
+  $('chips-bar').innerHTML = chips.map(([k, l]) => `<span class="achip">${esc(l)}<button type="button" data-clear="${esc(k)}" aria-label="Remove ${esc(l)}">×</button></span>`).join('');
+}
+const setOn = (el, on) => el.classList.toggle('on', on);
+// viewport padding: asymmetric on desktop with the overview card open, symmetric otherwise
+function viewPad() {
+  const open = !$('layout').classList.contains('side-collapsed') && window.innerWidth > 900;
+  return open ? { top: 82, right: 60, bottom: 92, left: 364 } : 40;
+}
+function setSide(open) { $('layout').classList.toggle('side-collapsed', !open); }
+function togglePop(on) {
+  $('filters-pop').hidden = !on;
+  setOn($('filters-toggle'), on);
 }
 
 function syncSelects() {
@@ -272,7 +303,7 @@ function renderLegend() {
        <div><i class="ghost"></i>Pipeline ghost (all schemes passing other filters)</div>${zone}
        <div class="legend-size">${state.clusters ? 'Circle size = facility count per hub.' : 'Circle size = disclosed MW.'}</div>`
     : LIFE_BUCKETS.map(([k, l, c]) => `<div><i style="background:${c}"></i>${l}</div>`).join('') + zone +
-      `<div class="legend-size">Circle size = disclosed (or implied) MW</div>`;
+      `<div class="legend-size">Size = MW</div>`;
 }
 
 function toGeo(list, fn) { return { type: 'FeatureCollection', features: list.filter(x => x.lat != null && x.lon != null).map(fn) }; }
@@ -311,12 +342,15 @@ function setVis(layer, on) { if (map.getLayer(layer)) map.setLayoutProperty(laye
 function refresh() {
   const live = isLive();
   $('clusters-wrap').hidden = !live;
+  setOn($('mode-pipe'), !live);
+  setOn($('mode-live'), live);
   const pipe = pipeSet();
   const ops = opsSet();
   $('count').textContent = live ? `${ops.length} live facilities · ${pipe.length} pipeline ghosts` : `${pipe.length} of ${sites.length} schemes`;
   renderKpis(pipe, ops);
   renderFiscal();
   renderPresets();
+  renderChips();
   renderLifecycle(pipe);
   renderFreq(pipeSet(true));
   renderReality(pipe);
@@ -326,8 +360,8 @@ function refresh() {
   map.getSource('sites').setData(sitesGeo(pipe));
   map.getSource('ops').setData(opsGeo(ops));
   map.getSource('clusters').setData(clustersGeo());
-  map.setPaintProperty('sites', 'circle-opacity', live ? 0.14 : 0.85);
-  map.setPaintProperty('sites', 'circle-stroke-width', live ? 0 : ['case', ['get', 'implied'], 1.5, 1]);
+  map.setPaintProperty('sites', 'circle-opacity', live ? 0.14 : ['case', ['get', 'implied'], 0.45, 0.72]);
+  map.setPaintProperty('sites', 'circle-stroke-width', live ? 0 : ['case', ['get', 'implied'], 1, 0.5]);
   setVis('ops', live && !state.clusters);
   setVis('clusters', live && state.clusters);
 }
@@ -387,6 +421,20 @@ function initFilters() {
   });
   bind('f-country', 'country');
   bind('f-clusters', 'clusters', true);
+  // top-bar Pipeline / Live segment drives the lifecycle select, so both share one code path
+  const setLifeVia = v => { $('f-life').value = v; $('f-life').dispatchEvent(new Event('change')); };
+  $('mode-pipe').addEventListener('click', () => setLifeVia('all'));
+  $('mode-live').addEventListener('click', () => setLifeVia(LIVE));
+  // removable chips: clear one filter
+  $('chips-bar').addEventListener('click', e => {
+    const b = e.target.closest('[data-clear]');
+    if (!b) return;
+    const k = b.dataset.clear;
+    if (k === 'life') return setLifeVia('all');
+    state[k] = DEFAULT[k];
+    syncSelects();
+    refresh();
+  });
   $('f-reset').addEventListener('click', () => {
     Object.assign(state, DEFAULT);
     syncSelects();
@@ -674,9 +722,9 @@ function addMapLayers() {
   if (!map.getLayer('sites')) map.addLayer({
     id: 'sites', type: 'circle', source: 'sites',
     paint: {
-      'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': 0.85,
+      'circle-color': ['get', 'color'], 'circle-radius': ['get', 'r'], 'circle-opacity': ['case', ['get', 'implied'], 0.45, 0.72],
       'circle-stroke-color': ['case', ['get', 'implied'], '#374151', '#fff'],
-      'circle-stroke-width': ['case', ['get', 'implied'], 1.5, 1],
+      'circle-stroke-width': ['case', ['get', 'implied'], 1, 0.5],
     },
   });
   if (!map.getLayer('ops')) map.addLayer({
@@ -693,10 +741,11 @@ function initMap() {
   const lons = sites.map(s => s.lon), lats = sites.map(s => s.lat);
   const bounds = [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
   INIT_BOUNDS = bounds;
-  map = new maplibregl.Map({ container: 'map', style: STYLES[THEME], bounds, fitBoundsOptions: { padding: 40, maxZoom: 6.5 }, maxBounds: [[-14.0, 48.0], [5.0, 62.5]], minZoom: 3.2 });
+  map = new maplibregl.Map({ container: 'map', style: STYLES[THEME], bounds, fitBoundsOptions: { padding: viewPad(), maxZoom: 6.5 }, maxBounds: [[-14.0, 48.0], [5.0, 62.5]], minZoom: 3.2 });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
   map.on('load', () => {
     addMapLayers();
+    map.on('click', () => togglePop(false));
     hover('sites', p => {
       const s = siteById[p.id];
       return `<b>${esc(s.site_name)}</b>${esc(s.where)}<br>${esc(s.lifecycle)}<br>${s.disclosed_mw != null ? fmtMW(s.disclosed_mw) : (s.implied_mw != null ? `~${fmtMW(s.implied_mw)} (footprint estimate)` : 'MW n/a')}<br><span class="muted">${esc(benefitLine(s))}</span>`;
@@ -715,7 +764,7 @@ function initMap() {
 
 async function main() {
   THEME = readTheme(); paintTheme();
-  if ($('theme-toggle')) $('theme-toggle').addEventListener('click', () => setTheme(THEME === 'dark' ? 'light' : 'dark'));
+  $('theme-toggle').addEventListener('click', () => setTheme(THEME === 'dark' ? 'light' : 'dark'));
   DATA = await (await fetch('data/uk_dc_dashboard.json')).json();
   sites = DATA.sites;
   siteById = Object.fromEntries(sites.map(s => [s.site_id, s]));
@@ -730,10 +779,18 @@ async function main() {
   initFilters();
   $('d-body').innerHTML = welcomeHtml();
   initMap();
+  if (window.innerWidth <= 900) setSide(false);
   $('d-close').addEventListener('click', () => setDrawer(false));
   $('drawer-scrim').addEventListener('click', () => setDrawer(false));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') setDrawer(false); });
-  $('map-reset').addEventListener('click', () => map.fitBounds(INIT_BOUNDS, { padding: 40, maxZoom: 6.5, duration: 600 }));
+  $('filters-toggle').addEventListener('click', () => togglePop($('filters-pop').hidden));
+  $('side-toggle').addEventListener('click', () => setSide(false));
+  $('side-open').addEventListener('click', () => setSide(true));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('filters-pop').hidden) togglePop(false);
+    else setDrawer(false);
+  });
+  $('map-reset').addEventListener('click', () => map.fitBounds(INIT_BOUNDS, { padding: viewPad(), maxZoom: 6.5, duration: 600 }));
   window.addEventListener('resize', () => map && map.resize());
 }
 
